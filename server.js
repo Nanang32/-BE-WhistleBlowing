@@ -20,14 +20,26 @@ const pool = mysql.createPool({
 
 app.use(cors({
   origin: [
-    
-    'http://localhost:3000/',
+    'http://localhost',
+    'https://localhost',
+    'capacitor://localhost',
     'http://localhost:8100',
     'http://127.0.0.1:8100',
-    'http://localhost:5173',
-    'http://127.0.0.1:5173'
+    'http://localhost:5173'
+  ],
+  methods: [
+    'GET',
+    'POST',
+    'PATCH',
+    'DELETE',
+    'OPTIONS'
+  ],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization'
   ]
 }));
+
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '25kb' }));
