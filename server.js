@@ -404,8 +404,6 @@ async function start() {
   }
 }
 
-if (require.main === module) {
-  start();
-}
+if (require.main === module) start();
 
-module.exports = { app, pool };
+module.exports = app;
