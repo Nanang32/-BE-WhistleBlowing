@@ -1,6 +1,5 @@
-
 // Backend REST API Node.js + Express + MySQL
-// Mendukung Local Development dan Render Cloud
+// Mendukung Local Development dan Vercel Cloud
 // Creator: Luqman Fanani MZ
 
 require('dotenv').config();
@@ -28,13 +27,12 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'db_pengaduan_mahasiswa',
 
-  // SSL untuk koneksi database online
   ssl: process.env.DB_SSL === 'true'
     ? { rejectUnauthorized: true }
     : undefined,
 
   waitForConnections: true,
-  connectionLimit: 3,
+  connectionLimit: 2,
   queueLimit: 0,
   connectTimeout: 15000,
   charset: 'utf8mb4',
@@ -52,28 +50,20 @@ const allowedOrigins = [
   'http://localhost:8100',
   'http://127.0.0.1:8100',
   'http://localhost:5173',
+  'http://127.0.0.1:5173',
   process.env.FRONTEND_ORIGIN
 ].filter(Boolean);
 
 app.use(cors({
   origin: allowedOrigins,
-  methods: [
-    'GET',
-    'POST',
-    'PATCH',
-    'DELETE',
-    'OPTIONS'
-  ],
-  allowedHeaders: [
-    'Content-Type',
-    'Authorization'
-  ]
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '25kb' }));
 
-// Penanganan error async untuk Express 4 dan 5
+// Penanganan error async
 const asyncHandler = (fn) => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next);
 };
@@ -99,7 +89,7 @@ app.get('/', (req, res) => {
 });
 
 // ==========================================
-// 4. HEALTH CHECK
+// 4. HEALTH CHECK DATABASE
 // ==========================================
 
 app.get('/health', async (req, res) => {
@@ -127,6 +117,7 @@ app.get('/health', async (req, res) => {
 // ==========================================
 
 app.get('/api/pengaduan', asyncHandler(async (req, res) => {
+
   const nim = req.query.nim;
 
   if (
@@ -159,6 +150,7 @@ app.get('/api/pengaduan', asyncHandler(async (req, res) => {
     total: rows.length,
     data: rows
   });
+
 }));
 
 // ==========================================
@@ -166,6 +158,7 @@ app.get('/api/pengaduan', asyncHandler(async (req, res) => {
 // ==========================================
 
 app.get('/api/pengaduan/:id', asyncHandler(async (req, res) => {
+
   const id = readPositiveId(req.params.id);
 
   if (id === null) {
@@ -191,6 +184,7 @@ app.get('/api/pengaduan/:id', asyncHandler(async (req, res) => {
     success: true,
     data: rows[0]
   });
+
 }));
 
 // ==========================================
@@ -198,6 +192,7 @@ app.get('/api/pengaduan/:id', asyncHandler(async (req, res) => {
 // ==========================================
 
 app.post('/api/pengaduan', asyncHandler(async (req, res) => {
+
   const result = validateCreate(req.body);
 
   if (result.error) {
@@ -232,6 +227,7 @@ app.post('/api/pengaduan', asyncHandler(async (req, res) => {
     message: 'Pengaduan berhasil ditambahkan.',
     data: rows[0]
   });
+
 }));
 
 // ==========================================
@@ -239,6 +235,7 @@ app.post('/api/pengaduan', asyncHandler(async (req, res) => {
 // ==========================================
 
 app.patch('/api/pengaduan/:id', asyncHandler(async (req, res) => {
+
   const id = readPositiveId(req.params.id);
 
   if (id === null) {
@@ -258,8 +255,6 @@ app.patch('/api/pengaduan/:id', asyncHandler(async (req, res) => {
   }
 
   const columns = Object.keys(result.data);
-
-  // Membatasi kolom yang boleh diperbarui
   const allowedColumns = ['status', 'tanggapan'];
 
   if (
@@ -304,6 +299,7 @@ app.patch('/api/pengaduan/:id', asyncHandler(async (req, res) => {
     message: 'Pengaduan berhasil diperbarui.',
     data: rows[0]
   });
+
 }));
 
 // ==========================================
@@ -311,6 +307,7 @@ app.patch('/api/pengaduan/:id', asyncHandler(async (req, res) => {
 // ==========================================
 
 app.delete('/api/pengaduan/:id', asyncHandler(async (req, res) => {
+
   const id = readPositiveId(req.params.id);
 
   if (id === null) {
@@ -336,6 +333,7 @@ app.delete('/api/pengaduan/:id', asyncHandler(async (req, res) => {
     success: true,
     message: 'Pengaduan berhasil dihapus.'
   });
+
 }));
 
 // ==========================================
@@ -343,13 +341,16 @@ app.delete('/api/pengaduan/:id', asyncHandler(async (req, res) => {
 // ==========================================
 
 app.use((req, res) => {
+
   res.status(404).json({
     success: false,
     message: 'Endpoint tidak ditemukan.'
   });
+
 });
 
 app.use((err, req, res, next) => {
+
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({
       success: false,
@@ -364,23 +365,26 @@ app.use((err, req, res, next) => {
     });
   }
 
-  console.error('API error:', err.message);
+  console.error('API error:', err.code, err.message);
 
   res.status(500).json({
     success: false,
     message: 'Kesalahan server. Periksa koneksi MySQL.'
   });
+
 });
 
 // ==========================================
-// 11. MENJALANKAN SERVER
+// 11. SERVER UNTUK LOCAL DEVELOPMENT
 // ==========================================
 
 async function start() {
+
   const host = process.env.HOST || '0.0.0.0';
   const port = Number(process.env.PORT || 3000);
 
   try {
+
     await pool.query('SELECT 1');
 
     console.log('================================');
@@ -390,20 +394,43 @@ async function start() {
     console.log('================================');
 
     app.listen(port, host, () => {
+
       console.log(`Server berjalan pada ${host}:${port}`);
-      console.log(`Local API: http://localhost:${port}/api/pengaduan`);
-      console.log(`Health: http://localhost:${port}/health`);
+
+      console.log(
+        `Local API: http://localhost:${port}/api/pengaduan`
+      );
+
+      console.log(
+        `Health: http://localhost:${port}/health`
+      );
+
     });
 
   } catch (err) {
+
     console.error('Gagal terhubung ke MySQL:', err.message);
-    console.error('Periksa konfigurasi database pada .env');
 
     process.exitCode = 1;
+
     await pool.end();
+
   }
+
 }
 
-if (require.main === module) start();
+// Jalankan server hanya ketika digunakan secara lokal
+if (require.main === module) {
+  start();
+}
 
+// ==========================================
+// 12. EXPORT UNTUK VERCEL
+// ==========================================
+
+// Vercel membutuhkan Express app sebagai handler
 module.exports = app;
+
+// Kompatibilitas dengan pengujian lokal
+module.exports.app = app;
+module.exports.pool = pool;
